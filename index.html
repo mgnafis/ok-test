@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Absensi QR Code</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 40px;
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+        }
+
+        .header {
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .scanner-container {
+            position: relative;
+            margin: 30px 0;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        #qr-reader {
+            width: 100%;
+            border: none;
+        }
+
+        .scanner-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            background: linear-gradient(
+                90deg,
+                transparent 0%,
+                rgba(102, 126, 234, 0.1) 50%,
+                transparent 100%
+            );
+            animation: scanLine 2s linear infinite;
+        }
+
+        @keyframes scanLine {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .controls {
+            margin: 20px 0;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+            margin: 5px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: bold;
+            display: none;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+
+        .status.warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+            display: block;
+        }
+
+        .loading {
+            display: none;
+            margin: 20px 0;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .student-info {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            display: none;
+        }
+
+        .student-info.show {
+            display: block;
+        }
+
+        .student-info h3 {
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 10px 0;
+            padding: 5px 0;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .info-item:last-child {
+            border-bottom: none;
+        }
+
+        .info-label {
+            font-weight: bold;
+            color: #495057;
+        }
+
+        .info-value {
+            color: #007bff;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+                margin: 10px;
+            }
+
+            .header h1 {
+                font-size: 2em;
+            }
+
+            .btn {
+                padding: 12px 25px;
+                font-size: 1em;
+            }
+        }
+
+        .footer {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+            color: #999;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📱 Absensi QR</h1>
+            <p>Scan QR Code untuk absensi siswa</p>
+        </div>
+
+        <div class="scanner-container">
+            <div id="qr-reader"></div>
+            <div class="scanner-overlay"></div>
+        </div>
+
+        <div class="controls">
+            <button id="start-btn" class="btn">🎥 Mulai Scan</button>
+            <button id="stop-btn" class="btn" disabled>⏹️ Stop Scan</button>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Memproses data absensi...</p>
+        </div>
+
+        <div class="student-info" id="student-info">
+            <h3>📋 Informasi Siswa</h3>
+            <div class="info-item">
+                <span class="info-label">Nama:</span>
+                <span class="info-value" id="student-name">-</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Kelas:</span>
+                <span class="info-value" id="student-class">-</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Waktu:</span>
+                <span class="info-value" id="attendance-time">-</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Hari:</span>
+                <span class="info-value" id="attendance-day">-</span>
+            </div>
+        </div>
+
+        <div class="status" id="status"></div>
+
+        <div class="footer">
+            <p>💡 Pastikan QR Code terlihat jelas dalam kamera</p>
+        </div>
+    </div>
+
+    <script>
+        class AttendanceSystem {
+            constructor() {
+                this.html5QrCode = null;
+                this.isScanning = false;
+                this.processedToday = new Set(); // Track processed students today
+                this.config = {
+                    fps: 10,
+                    qrbox: { width: 250, height: 250 },
+                    aspectRatio: 1.0
+                };
+                
+                // Google Apps Script Web App URL - GANTI DENGAN URL ANDA
+                this.scriptUrl = 'https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec';
+                
+                this.initElements();
+                this.bindEvents();
+                this.loadTodayData();
+            }
+
+            initElements() {
+                this.startBtn = document.getElementById('start-btn');
+                this.stopBtn = document.getElementById('stop-btn');
+                this.statusDiv = document.getElementById('status');
+                this.loadingDiv = document.getElementById('loading');
+                this.studentInfo = document.getElementById('student-info');
+                this.studentName = document.getElementById('student-name');
+                this.studentClass = document.getElementById('student-class');
+                this.attendanceTime = document.getElementById('attendance-time');
+                this.attendanceDay = document.getElementById('attendance-day');
+            }
+
+            bindEvents() {
+                this.startBtn.addEventListener('click', () => this.startScanning());
+                this.stopBtn.addEventListener('click', () => this.stopScanning());
+            }
+
+            loadTodayData() {
+                // Load today's processed students from localStorage
+                const today = new Date().toDateString();
+                const savedData = localStorage.getItem(`attendance_${today}`);
+                if (savedData) {
+                    this.processedToday = new Set(JSON.parse(savedData));
+                }
+            }
+
+            saveTodayData() {
+                // Save today's processed students to localStorage
+                const today = new Date().toDateString();
+                localStorage.setItem(`attendance_${today}`, JSON.stringify([...this.processedToday]));
+            }
+
+            async startScanning() {
+                try {
+                    this.html5QrCode = new Html5Qrcode("qr-reader");
+                    
+                    const cameras = await Html5Qrcode.getCameras();
+                    if (cameras && cameras.length) {
+                        const cameraId = cameras[0].id;
+                        
+                        await this.html5QrCode.start(
+                            cameraId,
+                            this.config,
+                            (decodedText, decodedResult) => {
+                                if (!this.isScanning) return;
+                                this.handleQrCodeSuccess(decodedText);
+                            },
+                            (errorMessage) => {
+                                // Handle scan error silently
+                            }
+                        );
+
+                        this.isScanning = true;
+                        this.startBtn.disabled = true;
+                        this.stopBtn.disabled = false;
+                        this.showStatus('Kamera aktif - Silakan scan QR Code', 'success');
+                    }
+                } catch (err) {
+                    console.error('Error starting camera:', err);
+                    this.showStatus('Error: Tidak dapat mengakses kamera', 'error');
+                }
+            }
+
+            async stopScanning() {
+                if (this.html5QrCode) {
+                    try {
+                        await this.html5QrCode.stop();
+                        this.html5QrCode.clear();
+                        this.html5QrCode = null;
+                    } catch (err) {
+                        console.error('Error stopping camera:', err);
+                    }
+                }
+
+                this.isScanning = false;
+                this.startBtn.disabled = false;
+                this.stopBtn.disabled = true;
+                this.showStatus('Kamera berhenti', 'warning');
+                this.hideStudentInfo();
+            }
+
+            async handleQrCodeSuccess(decodedText) {
+                if (!this.isScanning) return;
+                
+                // Temporarily stop scanning to prevent multiple scans
+                this.isScanning = false;
+                
+                try {
+                    // Parse QR Code content (format: "Nama: FATIH TJKT-ACP")
+                    const qrData = this.parseQrCode(decodedText);
+                    
+                    if (!qrData) {
+                        this.showStatus('Format QR Code tidak valid', 'error');
+                        setTimeout(() => { this.isScanning = true; }, 2000);
+                        return;
+                    }
+
+                    // Check if already processed today
+                    const studentKey = `${qrData.nama}_${qrData.kelas}`;
+                    if (this.processedToday.has(studentKey)) {
+                        this.showStatus(`${qrData.nama} sudah absen hari ini`, 'warning');
+                        setTimeout(() => { this.isScanning = true; }, 3000);
+                        return;
+                    }
+
+                    // Show loading
+                    this.showLoading();
+                    
+                    // 4 second delay as requested
+                    await new Promise(resolve => setTimeout(resolve, 4000));
+                    
+                    // Process attendance
+                    await this.processAttendance(qrData);
+                    
+                } catch (error) {
+                    console.error('Error processing QR code:', error);
+                    this.showStatus('Error memproses QR Code', 'error');
+                    this.hideLoading();
+                    setTimeout(() => { this.isScanning = true; }, 2000);
+                }
+            }
+
+            parseQrCode(qrText) {
+                try {
+                    // Expected format: "Nama: FATIH TJKT-ACP"
+                    // Extract name and class
+                    const match = qrText.match(/Nama:\s*(.+)/i);
+                    if (!match) return null;
+                    
+                    const fullText = match[1].trim();
+                    const parts = fullText.split(' ');
+                    
+                    if (parts.length < 2) return null;
+                    
+                    const nama = parts[0];
+                    const kelas = parts.slice(1).join(' ');
+                    
+                    return { nama, kelas };
+                } catch (error) {
+                    console.error('Error parsing QR code:', error);
+                    return null;
+                }
+            }
+
+            async processAttendance(qrData) {
+                try {
+                    const now = new Date();
+                    const attendanceData = {
+                        nama: qrData.nama,
+                        kelas: qrData.kelas,
+                        waktu: now.toLocaleTimeString('id-ID'),
+                        hari: now.toLocaleDateString('id-ID', { 
+                            weekday: 'long', 
+                            year: 'numeric', 
+                            month: 'long', 
+                            day: 'numeric' 
+                        })
+                    };
+
+                    // Send to Google Sheets
+                    const response = await fetch(this.scriptUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify(attendanceData)
+                    });
+
+                    if (response.ok) {
+                        // Mark as processed
+                        const studentKey = `${qrData.nama}_${qrData.kelas}`;
+                        this.processedToday.add(studentKey);
+                        this.saveTodayData();
+
+                        // Show success
+                        this.showStudentInfo(attendanceData);
+                        this.showStatus(`✅ Absensi ${qrData.nama} berhasil disimpan!`, 'success');
+                    } else {
+                        throw new Error('Failed to save attendance');
+                    }
+
+                } catch (error) {
+                    console.error('Error saving attendance:', error);
+                    this.showStatus('❌ Gagal menyimpan absensi. Periksa koneksi internet.', 'error');
+                } finally {
+                    this.hideLoading();
+                    // Resume scanning after 3 seconds
+                    setTimeout(() => { this.isScanning = true; }, 3000);
+                }
+            }
+
+            showStatus(message, type) {
+                this.statusDiv.textContent = message;
+                this.statusDiv.className = `status ${type}`;
+                
+                // Auto hide after 5 seconds
+                setTimeout(() => {
+                    this.statusDiv.style.display = 'none';
+                }, 5000);
+            }
+
+            showLoading() {
+                this.loadingDiv.classList.add('show');
+            }
+
+            hideLoading() {
+                this.loadingDiv.classList.remove('show');
+            }
+
+            showStudentInfo(data) {
+                this.studentName.textContent = data.nama;
+                this.studentClass.textContent = data.kelas;
+                this.attendanceTime.textContent = data.waktu;
+                this.attendanceDay.textContent = data.hari;
+                this.studentInfo.classList.add('show');
+            }
+
+            hideStudentInfo() {
+                this.studentInfo.classList.remove('show');
+            }
+        }
+
+        // Initialize the system when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new AttendanceSystem();
+        });
+    </script>
+</body>
+</html>
